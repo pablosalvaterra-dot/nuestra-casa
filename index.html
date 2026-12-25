@@ -554,6 +554,7 @@ function vMio(){
 function render(){
   for(const b of document.querySelectorAll('#tabs button'))b.classList.toggle('on',b.dataset.tab===S.tab);
   const app=$('#app');
+  for(const id of ['fab','tabs']){const e=$('#'+id);if(e)e.style.display=db?'':'none'}
   if(!db){app.innerHTML=S.fase==='acceso'?vAcceso():S.err?`<div class="empty"><b>No se puede abrir</b>${esc(S.err)}</div>`:'<div class="load">Cargando la casa…</div>';return}
   const foc=document.activeElement?.id;
   let banner='';
