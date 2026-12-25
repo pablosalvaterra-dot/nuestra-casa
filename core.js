@@ -3,8 +3,8 @@ const document={createElement:()=>({}),body:{appendChild(){}}},location={hash:''
 const $=()=>({close(){},showModal(){},addEventListener(){},classList:{toggle(){}},value:'',textContent:'',hidden:false,innerHTML:'',scrollTop:0,focus(){}});
 const render=()=>{},go=()=>{},pintaAg=()=>{};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fE=new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR'});
-const fE0=new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+const fE=new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR',useGrouping:'always'});
+const fE0=new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR',maximumFractionDigits:0,useGrouping:'always'});
 const eur=n=>fE.format(n||0), eur0=n=>fE0.format(Math.round(n||0));
 const pad=n=>String(n).padStart(2,'0');
 const dStr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -25,6 +25,7 @@ const CATS={
  barco:['Amarre','Combustible','Mantenimiento','Varada y pintura','Seguro','Equipamiento','Tasas y papeles','Limpieza','Otros'],
  personal:['Ropa','Ocio','Comidas fuera','Salud y belleza','Transporte','Deporte','Regalos','Caprichos','Nómina','Otros']};
 const PAL=['#ff5a3c','#135d8c','#ffc21a','#1b8a5a','#8a4fff','#e8579b','#00a3a3','#ff9a1f','#5b6b7f','#c2410c','#2563eb','#7c9a2d','#a16207','#0e7490','#be185d','#4b5563','#d97706','#64748b'];
+const tinta=c=>/^(#ffc21a|#ff9a1f|#d97706|var\(--sun\))$/.test(c)?'#1d2129':'#fff';
 const catColor=(amb,c)=>{const l=CATS[amb]||CATS.casa;const i=l.indexOf(c);return PAL[(i<0?l.length-1:i)%PAL.length]};
 const ini=s=>String(s||'?').trim().slice(0,1).toUpperCase();
 
@@ -89,8 +90,8 @@ function catBanco(desc){const k=normC(desc);if(k){const prev=S.movs.filter(m=>m.
 const normT=t=>{t=String(t).trim().replace(/\s+/g,' ');return t?t[0].toUpperCase()+t.slice(1).toLowerCase():''};
 const keyT=t=>normT(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').slice(0,60);
 const colPath=m=>m.ambito==='personal'?'data/users/'+S.uid:'movs';
-async function put(path,obj){try{await db.doc(path).set(obj);return true}catch(e){toast(e?.code==='permission-denied'||/perm/i.test(e?.message||'')?'No tienes permiso para guardar: entra con tu usuario de la casa.':'No se ha podido guardar. Prueba otra vez.');return false}}
-async function del(path){try{await db.doc(path).delete();return true}catch(e){toast('No se ha podido borrar.');return false}}
+async function put(p,o){await db.doc(p).set(o);return true}
+async function del(p){await db.doc(p).delete();return true}
 const esBanco=m=>!!m&&(!!m.banco||/^rv\d/.test(m.id||''));
 async function addCompra(txt){txt=String(txt).trim();if(!txt||!db)return;const id=nid();if(S.compra.some(c=>!c.hecho&&keyT(c.t)===keyT(txt))){toast('Ya está en la lista');return}await put('compra/'+id,{id,t:txt.slice(0,60),hecho:false,quien:S.me,ts:Date.now()});const k=keyT(txt);if(k){const o=S.frec.find(f=>f.id===k);try{await db.doc('frecuentes/'+k).set({id:k,t:normT(txt).slice(0,60),n:(+o?.n||0)+1,ts:Date.now()})}catch(e){}}}
 const gastoCat=(ym,amb,cat)=>S.movs.filter(m=>!noG(m)&&m.ambito===amb&&m.cat===cat&&m.fecha?.startsWith(ym)).reduce((t,m)=>t+(+m.importe||0)*signo(m),0);
@@ -262,6 +263,7 @@ function conceptoDe(t){let s=' '+String(t).toLowerCase()+' ';const on=nombre(otr
   s=s.replace(art,'').replace(fin,'').trim();return s?s[0].toUpperCase()+s.slice(1,80):''}
 const AMB={casa:'de casa',barco:'del Seopix',personal:'personal (solo tuyo)'};
 async function apunteLocal(t,n,imp){const amb=ambDe(n)||(/\b(personal|privado|solo para mi|para mi solo|apartado privado|mio solo)\b/.test(n)&&!hayOtro(n)?'personal':'casa');
+  if(amb==='personal')return'El apartado personal ya no está en la app: aquí solo van los gastos de casa y del Seopix.';
   let tipo='gasto';const aConj=/conjunta|cuenta comun|cuenta de los dos/.test(n);
   if(aConj&&/\b(meto|meti|metido|metemos|ingreso|ingrese|ingresado|ingresamos|aporto|aporte|aportado|pongo|puse|puesto|transfiero|transferi|transferido|transferencia|renta|paso|pase|pasado)\b/.test(n)&&!/\b(pague|pagado|pagamos|compre|gaste|gastado)\b/.test(n))tipo='aporte';
   else if(/\b(renta)\b/.test(n)&&/\b(ingrese|meti|transferi|pase|he (?:ingresado|metido|transferido|pasado))\b/.test(n))tipo='aporte';
