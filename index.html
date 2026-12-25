@@ -1204,12 +1204,12 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acc]
 document.body.insertAdjacentHTML('beforeend',`<dialog id="dSiri"><form method="dialog" style="display:grid;gap:10px"><h3>Siri y Apple Watch</h3>
  <p class="small" style="margin:0">Crea el atajo una vez en el iPhone, en la app <b>Atajos</b>:</p>
  <ol class="small" style="margin:0;padding-left:20px;display:grid;gap:6px">
-  <li>Pulsa <b>+</b> y llama al atajo <b>Casa</b>.</li>
+  <li>Pulsa <b>+</b> y llama al atajo <b>Nuestra casa</b> (no «Casa», que es la app de Apple).</li>
   <li>Añade la acción <b>Dictar texto</b> (idioma: Español).</li>
   <li>Añade <b>Obtener contenido de URL</b>. URL: <code id="sUrl" style="word-break:break-all"></code>. Toca la flecha: Método <b>POST</b>, Cuerpo <b>JSON</b>, y añade dos campos de texto: <b>texto</b> = «Texto dictado» y <b>clave</b> = tu clave de abajo.</li>
   <li>Añade <b>Mostrar resultado</b> (con «Contenido de URL»).</li>
   <li>En los detalles del atajo, activa <b>Mostrar en Apple Watch</b>.</li></ol>
- <p class="small" style="margin:0">Luego di «Oye Siri, Casa» y, cuando te pregunte, lo que quieras: «añade leche a la compra», «apunta 30 € de gasolina», «¿quién debe?».</p>
+ <p class="small" style="margin:0">Luego di «Oye Siri, Nuestra casa» y, cuando te pregunte, lo que quieras: «añade leche a la compra», «apunta 30 € de gasolina», «¿quién debe?».</p>
  <label class="f">Tu clave (no la compartas)<input class="inp" id="sClave" readonly></label>
  <div class="row"><button type="button" class="btn sm ghost" id="sNueva">Cambiar clave</button><button type="button" class="btn sm" id="sCopiar">Copiar clave</button><button type="button" class="btn pri sp" data-close>Cerrar</button></div></form></dialog>`);
 const nuevaClave=()=>[...crypto.getRandomValues(new Uint8Array(24))].map(b=>b.toString(16).padStart(2,'0')).join('');
