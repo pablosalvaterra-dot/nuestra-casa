@@ -593,8 +593,16 @@ $('#mPagaSeg').addEventListener('click',e=>{const b=e.target.closest('button');i
 function parteLabel(){const p=+$('#mParte').value,[a,b]=mem();$('#mParteL').textContent=b?`${nombre(a)} ${p}% · ${nombre(b)} ${100-p}%`:`Reparto ${p} / ${100-p}`}
 function setFoto(t){$('#mThumbA').hidden=!t;$('#mFotoQuitar').hidden=!t;$('#mFoto').textContent=t?'Cambiar foto':'Adjuntar foto del ticket';if(t){fotoURL(t).then(u=>{if(!u){$('#mThumbA').hidden=true;return}$('#mThumb').src=u;$('#mThumbA').href=u})}if(ticketData)ticketData.ticket=t||null}
 $('#mFoto').addEventListener('click',()=>{if(!assets){toast('No puedes subir fotos ahora: vuelve a entrar en la app.');return}$('#mFotoIn').value='';$('#mFotoIn').click()});
-$('#mFotoQuitar').addEventListener('click',()=>setFoto(null));
-$('#mFotoIn').addEventListener('change',async()=>{const f0=$('#mFotoIn').files[0];if(!f0)return;const f=await recortar(f0);if(!f)return;$('#mFotoMsg').textContent='Subiendo…';try{const up=await assets.upload(await shrink(f));setFoto(up.id);$('#mFotoMsg').textContent='Foto lista: pulsa Guardar.'}catch(e){$('#mFotoMsg').textContent='';toast('No se ha podido subir la foto.')}});
+/* En los movimientos del banco solo se puede tocar la foto, y se guarda al momento (no hay botón Guardar). */
+async function guardaFotoBanco(m,t,extra){const o={...(S.movs.find(x=>x.id===m.id)||m),...extra};if(t)o.ticket=t;else delete o.ticket;if(!await put(colPath(o)+'/'+o.id,o))return false;if(edit===m)edit=o;return true}
+async function ponFoto(b,listo){const m=edit,td=ticketData,sigue=()=>ticketData===td&&$('#dMov').open;$('#mFotoMsg').textContent='Subiendo…';
+  try{const up=await assets.upload(await shrink(b));
+    if(esBanco(m)){const ok=await guardaFotoBanco(m,up.id);if(ok)toast('Foto guardada');if(sigue()){if(ok)setFoto(up.id);$('#mFotoMsg').textContent=''}return}
+    if(sigue()){setFoto(up.id);$('#mFotoMsg').textContent=listo}}
+  catch(e){if(sigue())$('#mFotoMsg').textContent='';toast('No se ha podido subir la foto.')}}
+$('#mFotoQuitar').addEventListener('click',async()=>{const m=edit;if(!esBanco(m)){setFoto(null);return}
+  if(!await confirmar('¿Quitar la foto del ticket?'))return;if(await guardaFotoBanco(m,null)){setFoto(null);toast('Foto quitada')}});
+$('#mFotoIn').addEventListener('change',async()=>{const f0=$('#mFotoIn').files[0];if(!f0)return;const f=await recortar(f0);if(f)await ponFoto(f,'Foto lista: pulsa Guardar.')});
 function setTipo(t){$('#mTipo').value=t;const ap=t==='aporte';$('#mAmbito').closest('.two').hidden=ap;$('#mShared').hidden=ap||$('#mAmbito').value==='personal';for(const b of document.querySelectorAll('#mTipoSeg button'))b.classList.toggle('on',b.dataset.v===t)}
 function ambChange(){const a=$('#mAmbito').value;$('#mShared').hidden=a==='personal';fillCats($('#mCat'),a,$('#mCat').value)}
 function openMov(m,pre){
@@ -611,9 +619,9 @@ function openMov(m,pre){
   setFoto(d.ticket);$('#mFotoMsg').textContent='';
   ticketData={ticket:d.ticket||null,lineas:ls,fijoId:d.fijoId||null};setFoto(d.ticket);
   $('#mDel').hidden=!m;setTipo($('#mTipo').value);
-  const ro=esBanco(m);$('#mBanco').hidden=!ro;if(ro){$('#mTitle').textContent='Movimiento del banco';$('#mBanco').textContent=`Viene del extracto de ${m.banco||'Revolut'}: es de la cuenta conjunta y no se puede editar ni borrar.`}
-  for(const x of $('#fMov').querySelectorAll('input,select,textarea,#mTipoSeg button,#mPagaSeg button'))x.disabled=ro;
-  $('#mSave').hidden=ro;$('#mFoto').closest('.row').hidden=ro&&!d.ticket;$('#mFoto').hidden=ro;$('#mFotoQuitar').hidden=ro||!d.ticket;if(ro)$('#mDel').hidden=true;$('#mCancel').textContent=ro?'Cerrar':'Cancelar';
+  const ro=esBanco(m);$('#mBanco').hidden=!ro;if(ro){$('#mTitle').textContent='Movimiento del banco';$('#mBanco').textContent=`Viene del extracto de ${m.banco||'Revolut'}: es de la cuenta conjunta y no se puede editar ni borrar.${m.tipo==='gasto'?' La foto del ticket sí la puedes poner.':''}`}
+  for(const x of $('#fMov').querySelectorAll('input,select,textarea,#mTipoSeg button,#mPagaSeg button'))x.disabled=ro&&x.id!=='mFotoIn';
+  $('#mSave').hidden=ro;$('#mFoto').closest('.row').hidden=ro&&d.tipo==='aporte'&&!d.ticket;if(ro)$('#mDel').hidden=true;$('#mCancel').textContent=ro?'Cerrar':'Cancelar';
   $('#dMov').showModal()}
 $('#mTipoSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTipo(b.dataset.v)});
 $('#mAmbito').addEventListener('change',ambChange);$('#mParte').addEventListener('input',parteLabel);
@@ -724,6 +732,9 @@ $('#fTicket').addEventListener('change',async()=>{const f0=$('#fTicket').files[0
   try{const w=await getOcr(msg);msg('Leyendo el ticket…');const{data}=await w.recognize(await prepOcr(f));r=parseTicket(data.text||'')}
   catch(e){dS.close();toast('No se ha podido leer el ticket; rellénalo a mano.');openMov(null,{ticket,fecha:hoy()});return}
   dS.close();
+  if(ticket&&r.total!=null){const f=r.fecha||hoy(),dias=m=>Math.abs(daysBetween(m.fecha,f));
+    const ya=S.movs.filter(m=>esBanco(m)&&m.tipo==='gasto'&&!m.ticket&&Math.abs(+m.importe-r.total)<0.005&&dias(m)<=4).sort((a,b)=>dias(a)-dias(b))[0];
+    if(ya&&await confirmar(`Esta compra ya está en la cuenta conjunta: «${ya.concepto}», ${eur(ya.importe)}, ${fmtDc(ya.fecha)}. ¿Le pongo esta foto?`)){if(await guardaFotoBanco(ya,ticket,r.lineas?.length?{lineas:r.lineas}:{}))toast('Foto guardada en «'+ya.concepto+'»');return}}
   const amb=r.barco?'barco':'casa';
   openMov(null,{ticket,concepto:r.comercio,fecha:r.fecha||hoy(),importe:r.total??'',ambito:amb,cat:amb==='barco'?(r.cat==='Combustible'?'Combustible':'Otros'):r.cat,lineas:r.lineas});
   $('#mTitle').textContent='Revisa el ticket y guarda';
@@ -909,9 +920,8 @@ function recortar(src){return new Promise(async res=>{
   $('#cGirar').onclick=()=>{rot=(rot+90)%360;nuevo()};$('#cTodo').onclick=()=>{r={x0:0,y0:0,x1:1,y1:1};pinta()};$('#cOk').onclick=()=>fin(true);$('#cNo').onclick=()=>fin(false);dC.onclose=()=>{if(src2)fin(false)};
   dC.showModal();requestAnimationFrame(nuevo)})}
 async function verFoto(t,puedeRecortar){if(!t)return;const u=await fotoURL(t);if(!u){toast('Esta foto no está disponible.');return}$('#vImg').src=u;$('#vRecortar').hidden=!puedeRecortar;$('#dVer').showModal()}
-$('#mThumbA').addEventListener('click',e=>{e.preventDefault();verFoto(ticketData?.ticket,!esBanco(edit))});
-$('#vRecortar').addEventListener('click',async()=>{const t=ticketData?.ticket;if(!t||!assets)return;$('#dVer').close();const u=await fotoURL(t);if(!u)return;const b=await recortar(u);if(!b)return;
-  $('#mFotoMsg').textContent='Subiendo…';try{const up=await assets.upload(await shrink(b));setFoto(up.id);$('#mFotoMsg').textContent='Foto recortada: pulsa Guardar.'}catch(e){$('#mFotoMsg').textContent='';toast('No se ha podido subir la foto.')}});
+$('#mThumbA').addEventListener('click',e=>{e.preventDefault();verFoto(ticketData?.ticket,true)});
+$('#vRecortar').addEventListener('click',async()=>{const t=ticketData?.ticket;if(!t||!assets)return;$('#dVer').close();const u=await fotoURL(t);if(!u)return;const b=await recortar(u);if(b)await ponFoto(b,'Foto recortada: pulsa Guardar.')});
 
 /* ---------- asistente: pedirle cosas a la app ---------- */
 let AG=[];
